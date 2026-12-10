@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://nexus-ai-pro-ten.vercel.app/sitemap.xml
