@@ -46,11 +46,12 @@ async function callGemini(prompt, system) {
     generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
   }
   if (system) body.systemInstruction = { parts: [{ text: system }] }
-  
-  const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview']
+
+  const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-1.5-flash']
   let lastStatus = 404
   for (const model of models) {
-    const r = await withTimeout(`https://googleapis.com{model}:generateContent`, {
+    const endpoint = `https://googleapis.com{model}:generateContent`
+    const r = await withTimeout(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify(body)
@@ -72,7 +73,7 @@ async function callGroq(prompt, system) {
   if (system) messages.push({ role: 'system', content: system })
   messages.push({ role: 'user', content: prompt })
 
-  const models = ['openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'llama-3.3-70b-versatile']
+  const models = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-20b', 'gemma2-9b-it']
   let lastStatus = 404
   for (const model of models) {
     const r = await withTimeout('https://groq.com', {
@@ -180,4 +181,5 @@ export default async function handler(req, res) {
   }
 
   return json(res, 200, { ...result, credits: profile.is_pro ? null : credits, is_pro: !!profile.is_pro })
-}
+    }
+        
