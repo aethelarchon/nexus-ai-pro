@@ -46,16 +46,23 @@ async function callGemini(prompt, system) {
     generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
   }
   if (system) body.systemInstruction = { parts: [{ text: system }] }
-  const r = await withTimeout('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify(body)
-  })
-  if (!r.ok) throw new Error(`Gemini HTTP ${r.status}`)
-  const data = await r.json()
-  const text = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim()
-  if (!text) throw new Error('Gemini returned empty output')
-  return { output: text, engine: 'gemini', model: 'gemini-2.5-flash' }
+  
+  const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview']
+  let lastStatus = 404
+  for (const model of models) {
+    const r = await withTimeout(`https://googleapis.com{model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body)
+    })
+    if (r.ok) {
+      const data = await r.json()
+      const text = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim()
+      if (text) return { output: text, engine: 'gemini', model }
+    }
+    lastStatus = r.status
+  }
+  throw new Error(`Gemini HTTP ${lastStatus}`)
 }
 
 async function callGroq(prompt, system) {
@@ -64,16 +71,23 @@ async function callGroq(prompt, system) {
   const messages = []
   if (system) messages.push({ role: 'system', content: system })
   messages.push({ role: 'user', content: prompt })
-  const r = await withTimeout('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages, temperature: 0.7, max_tokens: 2048 })
-  })
-  if (!r.ok) throw new Error(`Groq HTTP ${r.status}`)
-  const data = await r.json()
-  const text = (data?.choices?.[0]?.message?.content || '').trim()
-  if (!text) throw new Error('Groq returned empty output')
-  return { output: text, engine: 'groq', model: 'llama-3.3-70b-versatile' }
+
+  const models = ['openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'llama-3.3-70b-versatile']
+  let lastStatus = 404
+  for (const model of models) {
+    const r = await withTimeout('https://groq.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 2048 })
+    })
+    if (r.ok) {
+      const data = await r.json()
+      const text = (data?.choices?.[0]?.message?.content || '').trim()
+      if (text) return { output: text, engine: 'groq', model }
+    }
+    lastStatus = r.status
+  }
+  throw new Error(`Groq HTTP ${lastStatus}`)
 }
 
 export default async function handler(req, res) {
